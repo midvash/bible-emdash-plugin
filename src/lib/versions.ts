@@ -36,8 +36,7 @@ export const RETIRED_VERSIONS: Readonly<Record<string, string>> = {
  * Versions licensed from API.Bible (Bible Society of Brazil and Tyndale).
  * Their text may not be redistributed: api.midvash.com serves them only to
  * the plugin key ({@link PLUGIN_KEY}), a short passage at a time (one chapter,
- * up to 25 verses). The plugin shows the publisher's notice with it and the
- * visitor's browser reports the view to API.Bible (FUMS).
+ * up to 25 verses). The plugin shows the publisher's notice with it.
  */
 export const LICENSED_VERSIONS: Readonly<Record<string, { name: string; shortName: string; language: "pt-br" | "en" | "es" }>> = {
 	ara: { name: "Almeida Revista e Atualizada", shortName: "ARA", language: "pt-br" },

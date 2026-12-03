@@ -281,45 +281,7 @@ export const CLIENT_JS = String.raw`
 			.replace(/"/g, "&quot;");
 	}
 
-	// FUMS: the read report API.Bible requires on the web for the versions
-	// licensed from it (ARA, NVT, NLT…). When a tooltip shows one of them, the
-	// browser sends ONE small GET with the passage's token and two random ids
-	// kept in the browser (device, session). No user id, no cookie. Bots never
-	// report; each token at most once per page.
-	// Shared on window: the bundle may be injected more than once on a page.
-	var FUMS_SENT = window.__midvashFumsSent || (window.__midvashFumsSent = {});
-	var FUMS_BOT_UA = /bot|crawl|spider|slurp|headless|lighthouse|preview|facebookexternalhit|embedly|pingdom|monitor/i;
-	function fumsId(storage, key) {
-		try {
-			var existing = storage && storage.getItem(key);
-			if (existing) return existing;
-			var id = window.crypto && typeof window.crypto.randomUUID === "function"
-				? window.crypto.randomUUID()
-				: Date.now().toString(36) + Math.random().toString(36).slice(2);
-			if (storage) storage.setItem(key, id);
-			return id;
-		} catch (e) {
-			return Date.now().toString(36) + Math.random().toString(36).slice(2);
-		}
-	}
-	function reportFums(token) {
-		if (!token || FUMS_SENT[token]) return;
-		if (navigator.webdriver || FUMS_BOT_UA.test(navigator.userAgent || "")) return;
-		FUMS_SENT[token] = true;
-		var local = null;
-		var session = null;
-		try { local = window.localStorage; } catch (e) { /* blocked */ }
-		try { session = window.sessionStorage; } catch (e) { /* blocked */ }
-		var url = "https://fums.api.bible/f3?t=" + encodeURIComponent(token) +
-			"&dId=" + encodeURIComponent(fumsId(local, "midvash-fums-device")) +
-			"&sId=" + encodeURIComponent(fumsId(session, "midvash-fums-session"));
-		try {
-			window.fetch(url, { mode: "no-cors", keepalive: true }).catch(function () {});
-		} catch (e) { /* no fetch */ }
-	}
-
 	function renderTooltip(tip, payload) {
-		if (payload && payload.fumsToken) reportFums(payload.fumsToken);
 		// versionName is the short name ("ONBV" for the onbv-es slug); older
 		// servers only sent the slug.
 		var version = payload.version ? (payload.versionName || payload.version.toUpperCase()) : "";

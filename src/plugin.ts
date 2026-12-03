@@ -95,8 +95,6 @@ function toLookupPayload(
 			? String(verse.meta.copyright ?? "").split("\n").map((l) => l.trim()).filter(Boolean).join(" ")
 			: creditLine(verse.meta.copyright),
 		copyright: verse.meta.copyright,
-		// API.Bible read report (FUMS): the tooltip sends it from the browser.
-		...(verse.meta.fumsToken ? { fumsToken: verse.meta.fumsToken } : {}),
 		// `truncated` — the API capped a whole-chapter preview; the client shows
 		// an ellipsis and leans on the read-more link.
 		truncated: verse.meta.truncated === true,

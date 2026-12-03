@@ -57,10 +57,8 @@ export interface VerseResponse {
 		// The version's copyright notice (title, holder, license). CC BY
 		// versions require it next to the text; the tooltip shows a credit line.
 		copyright?: string;
-		// Versions licensed from API.Bible only (see versions.ts): the token
-		// the visitor's browser reports to API.Bible (FUMS) when it shows the
-		// passage, and a flag so the tooltip shows the whole notice.
-		fumsToken?: string;
+		// Versions licensed from API.Bible only (see versions.ts): a flag so
+		// the tooltip shows the publisher's whole notice.
 		licensed?: boolean;
 	};
 }
@@ -70,6 +68,12 @@ export interface VerseResponse {
  * than 30 days old, and the Midvash copy is renewed within that window.
  */
 export const LICENSED_CACHE_TTL_SECONDS = 7 * 24 * 60 * 60;
+
+/** The API sends a read-report token with these passages; the plugin does not use it. */
+function withoutFumsToken(meta: VerseResponse["meta"]): VerseResponse["meta"] {
+	const { fumsToken: _unused, ...rest } = meta as VerseResponse["meta"] & { fumsToken?: unknown };
+	return rest;
+}
 
 /**
  * A passage of a version licensed from API.Bible, from api.midvash.com with
@@ -116,7 +120,7 @@ async function fetchLicensedVerse(
 		if (raw.data?.version !== version || !raw.meta?.copyright) return { ok: false, kind: "fetch-error" };
 		const data: VerseResponse = {
 			data: normalizeVerseData(raw.data),
-			meta: { ...raw.meta, fumsToken: raw.meta.fumsToken || undefined, licensed: true },
+			meta: { ...withoutFumsToken(raw.meta), licensed: true },
 		};
 		if (opts.cacheEnabled) await kv.set(cacheKey, { at: Date.now(), data });
 		return { ok: true, data };

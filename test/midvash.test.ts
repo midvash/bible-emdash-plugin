@@ -473,7 +473,7 @@ describe("licensed versions (API.Bible)", () => {
 	const LIC = { version: "ara", timeoutMs: 5000, cacheEnabled: true, cacheTtlSeconds: 2_592_000 };
 	const ref = { slug: "john", matchedName: "João", chapter: 3, verse: 16, verseEnd: 17 };
 
-	it("reads from api.midvash.com with the plugin key, with the notice and FUMS token", async () => {
+	it("reads from api.midvash.com with the plugin key, with the notice", async () => {
 		let headers: Headers | undefined;
 		let lastUrl = "";
 		const http = {
@@ -491,7 +491,7 @@ describe("licensed versions (API.Bible)", () => {
 		expect(result.data.data.text).toBe(PASSAGE.data.text);
 		expect(result.data.data.verses).toEqual(["Porque Deus amou ao mundo", "Porquanto Deus enviou"]);
 		expect(result.data.meta.copyright).toContain("Texto fornecido por API.Bible.");
-		expect(result.data.meta.fumsToken).toBe("tok-123");
+		expect("fumsToken" in result.data.meta).toBe(false);
 		expect(result.data.meta.licensed).toBe(true);
 	});
 

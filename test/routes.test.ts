@@ -187,7 +187,7 @@ describe("lookup route — versions the API dropped (Oct 2026)", () => {
 		meta: { reference: "John 3:16", total: 1, ...(copyright ? { copyright } : {}) },
 	});
 
-	it("serves a licensed (API.Bible) version with the plugin key, the full notice and FUMS token", async () => {
+	it("serves a licensed (API.Bible) version with the plugin key and the full notice", async () => {
 		const urls: string[] = [];
 		const passage = {
 			data: { version: "nvt", book: "john", bookName: "João", chapter: 3, verse: 16, verseEnd: 16, text: "Porque Deus amou tanto o mundo", verses: ["Porque Deus amou tanto o mundo"] },
@@ -200,7 +200,7 @@ describe("lookup route — versions the API dropped (Oct 2026)", () => {
 		expect(urls[0]).toBe("https://api.midvash.com/v1/nvt/john/3/16");
 		expect(out.version).toBe("nvt");
 		expect(out.credit).toBe("NVT © 2016 Editora Mundo Cristão. Texto fornecido por API.Bible.");
-		expect(out.fumsToken).toBe("tok-nvt");
+		expect(out.fumsToken).toBeUndefined();
 	});
 
 	it("asks the API for the version it serves when the stored one was dropped", async () => {
