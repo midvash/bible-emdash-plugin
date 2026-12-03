@@ -34,9 +34,9 @@ export const RETIRED_VERSIONS: Readonly<Record<string, string>> = {
 
 /**
  * Versions licensed from API.Bible (Bible Society of Brazil and Tyndale).
- * Their text may not be redistributed, so api.midvash.com does not serve them:
- * the plugin reads a short passage (one chapter, up to 25 verses) from
- * {@link LICENSED_API_BASE}, shows the publisher's notice with it and the
+ * Their text may not be redistributed: api.midvash.com serves them only to
+ * the plugin key ({@link PLUGIN_KEY}), a short passage at a time (one chapter,
+ * up to 25 verses). The plugin shows the publisher's notice with it and the
  * visitor's browser reports the view to API.Bible (FUMS).
  */
 export const LICENSED_VERSIONS: Readonly<Record<string, { name: string; shortName: string; language: "pt-br" | "en" | "es" }>> = {
@@ -50,8 +50,13 @@ export const LICENSED_VERSIONS: Readonly<Record<string, { name: string; shortNam
 	ntv: { name: "Nueva Traducción Viviente", shortName: "NTV", language: "es" },
 };
 
-/** Where the licensed versions are read (midvash.com, outside the public API). */
-export const LICENSED_API_BASE = "https://midvash.com/api/v1/plugin";
+/**
+ * Identifies the Midvash plugins to api.midvash.com (`X-Midvash-Plugin-Key`),
+ * which then serves the versions licensed from API.Bible. The same key ships
+ * in the WordPress plugin: it identifies the plugin, it is not a secret.
+ */
+export const PLUGIN_KEY = "b67dbd2a4a2b84bd6daef8ca6b7ddae4562e448db736c9ae375232c71da43e70";
+export const PLUGIN_KEY_HEADER = "X-Midvash-Plugin-Key";
 
 /** Whether `slug` is licensed from API.Bible (see {@link LICENSED_VERSIONS}). */
 export function isLicensed(slug: string | undefined | null): boolean {

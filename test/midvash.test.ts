@@ -2,6 +2,7 @@ import { describe, it, expect } from "vitest";
 
 import { buildReadMoreUrl, fetchPassages, fetchVerse, fetchVersions, LICENSED_CACHE_TTL_SECONDS } from "../src/lib/midvash.ts";
 import type { KVLike, HttpLike, VerseResponse } from "../src/lib/midvash.ts";
+import { PLUGIN_KEY } from "../src/lib/versions.ts";
 
 function makeKV(initial: Record<string, unknown> = {}): KVLike & { store: Map<string, unknown> } {
 	const store = new Map<string, unknown>(Object.entries(initial));
@@ -451,33 +452,43 @@ describe("fetchPassages (batch via /v1/passages)", () => {
 
 describe("licensed versions (API.Bible)", () => {
 	const PASSAGE = {
-		version: "ara",
-		book: "john",
-		bookId: 43,
-		chapter: 3,
-		verse: 16,
-		verseEnd: 17,
-		verses: [
-			{ number: 16, text: "Porque Deus amou ao mundo" },
-			{ number: 17, text: "Porquanto Deus enviou" },
-		],
-		text: "Porque Deus amou ao mundo Porquanto Deus enviou",
-		truncated: false,
-		copyright: "ARA © 1993 Sociedade Bíblica do Brasil.\nTexto fornecido por API.Bible.",
-		publisherCopyright: "ARA © 1993 Sociedade Bíblica do Brasil.",
-		attribution: "Texto fornecido por API.Bible.",
-		fumsToken: "tok-123",
+		data: {
+			version: "ara",
+			book: "john",
+			bookName: "João",
+			chapter: 3,
+			verse: 16,
+			verseEnd: 17,
+			text: "Porque Deus amou ao mundo Porquanto Deus enviou",
+			verses: ["Porque Deus amou ao mundo", "Porquanto Deus enviou"],
+		},
+		meta: {
+			reference: "João 3:16-17",
+			total: 2,
+			copyright: "ARA © 1993 Sociedade Bíblica do Brasil.\nTexto fornecido por API.Bible.",
+			fumsToken: "tok-123",
+			truncated: false,
+		},
 	};
 	const LIC = { version: "ara", timeoutMs: 5000, cacheEnabled: true, cacheTtlSeconds: 2_592_000 };
 	const ref = { slug: "john", matchedName: "João", chapter: 3, verse: 16, verseEnd: 17 };
 
-	it("reads from midvash.com, never the public API, with the notice and FUMS token", async () => {
-		const http = makeHttp(() => new Response(JSON.stringify(PASSAGE), { status: 200 }));
+	it("reads from api.midvash.com with the plugin key, with the notice and FUMS token", async () => {
+		let headers: Headers | undefined;
+		let lastUrl = "";
+		const http = {
+			async fetch(url: string, init?: RequestInit) {
+				lastUrl = url;
+				headers = new Headers(init?.headers);
+				return new Response(JSON.stringify(PASSAGE), { status: 200 });
+			},
+		};
 		const result = await fetchVerse(ref, LIC, makeKV(), http);
-		expect(http.lastUrl).toBe("https://midvash.com/api/v1/plugin/verses?version=ara&book=john&chapter=3&verses=16-17");
+		expect(lastUrl).toBe("https://api.midvash.com/v1/ara/john/3/16-17");
+		expect(headers?.get("X-Midvash-Plugin-Key")).toBe(PLUGIN_KEY);
 		expect(result.ok).toBe(true);
 		if (!result.ok) return;
-		expect(result.data.data.text).toBe(PASSAGE.text);
+		expect(result.data.data.text).toBe(PASSAGE.data.text);
 		expect(result.data.data.verses).toEqual(["Porque Deus amou ao mundo", "Porquanto Deus enviou"]);
 		expect(result.data.meta.copyright).toContain("Texto fornecido por API.Bible.");
 		expect(result.data.meta.fumsToken).toBe("tok-123");
@@ -492,8 +503,15 @@ describe("licensed versions (API.Bible)", () => {
 		const http = makeHttp(() => new Response(JSON.stringify(PASSAGE), { status: 200 }));
 		const result = await fetchVerse(ref, LIC, kv, http);
 		expect(http.calls).toBe(1);
-		expect(result.ok && result.data.data.text).toBe(PASSAGE.text);
+		expect(result.ok && result.data.data.text).toBe(PASSAGE.data.text);
 		expect(LICENSED_CACHE_TTL_SECONDS).toBe(604_800);
+	});
+
+	it("refuses the free version the API answers without the key", async () => {
+		const free = { ...PASSAGE, data: { ...PASSAGE.data, version: "almeida-livre" } };
+		const http = makeHttp(() => new Response(JSON.stringify(free), { status: 200 }));
+		const result = await fetchVerse(ref, LIC, makeKV(), http);
+		expect(result).toEqual({ ok: false, kind: "fetch-error" });
 	});
 
 	it("maps 404 to not-found and does not cache it", async () => {
@@ -510,6 +528,6 @@ describe("licensed versions (API.Bible)", () => {
 		const out = await fetchPassages([ref, { slug: "romans", matchedName: "Romanos", chapter: 8, verse: 28 }], LIC, makeKV(), http);
 		expect(out.every((r) => r.ok)).toBe(true);
 		expect(urls).toHaveLength(2);
-		expect(urls.every((u) => u.startsWith("https://midvash.com/api/v1/plugin/verses?"))).toBe(true);
+		expect(urls.every((u) => u.startsWith("https://api.midvash.com/v1/ara/"))).toBe(true);
 	});
 });

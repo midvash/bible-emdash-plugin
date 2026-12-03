@@ -9,7 +9,7 @@
 
 import { BOOKS, type Language } from "./books.ts";
 import type { ParsedReference } from "./parser.ts";
-import { LICENSED_API_BASE, LICENSED_VERSIONS, isLicensed, licensedAttribution } from "./versions.ts";
+import { LICENSED_VERSIONS, PLUGIN_KEY, PLUGIN_KEY_HEADER, isLicensed, licensedAttribution } from "./versions.ts";
 
 /**
  * Convert an English book slug to the localized slug used by midvash.com
@@ -71,23 +71,10 @@ export interface VerseResponse {
  */
 export const LICENSED_CACHE_TTL_SECONDS = 7 * 24 * 60 * 60;
 
-/** Shape of `GET {LICENSED_API_BASE}/verses`. */
-interface LicensedPassage {
-	version: string;
-	book: string;
-	chapter: number;
-	verse: number;
-	verseEnd: number;
-	verses: Array<{ number: number; text: string }>;
-	text: string;
-	truncated: boolean;
-	copyright: string;
-	fumsToken: string | null;
-}
-
 /**
- * A passage of a version licensed from API.Bible, from midvash.com (one
- * chapter, up to 25 verses; a whole chapter comes back truncated). Same
+ * A passage of a version licensed from API.Bible, from api.midvash.com with
+ * the plugin key (one chapter, up to 25 verses; a whole chapter comes back
+ * truncated, from its first verse). Same
  * {@link VerseResult} and KV key as {@link fetchVerse}, but cached for at most
  * {@link LICENSED_CACHE_TTL_SECONDS}.
  */
@@ -107,41 +94,29 @@ async function fetchLicensedVerse(
 		}
 	}
 
-	const params = new URLSearchParams({ version, book: ref.slug, chapter: String(ref.chapter) });
-	if (ref.verse !== undefined) {
-		params.set("verses", ref.verseEnd && ref.verseEnd !== ref.verse ? `${ref.verse}-${ref.verseEnd}` : String(ref.verse));
-	}
+	const versePath =
+		ref.verse === undefined
+			? ""
+			: ref.verseEnd && ref.verseEnd !== ref.verse
+				? `/${ref.verse}-${ref.verseEnd}`
+				: `/${ref.verse}`;
+	const url = `https://api.midvash.com/v1/${encodeURIComponent(version)}/${ref.slug}/${ref.chapter}${versePath}`;
 
 	const controller = new AbortController();
 	const timer = setTimeout(() => controller.abort(), opts.timeoutMs);
 	try {
-		const res = await http.fetch(`${LICENSED_API_BASE}/verses?${params.toString()}`, {
+		const res = await http.fetch(url, {
 			signal: controller.signal,
-			headers: { Accept: "application/json" },
+			headers: { Accept: "application/json", [PLUGIN_KEY_HEADER]: PLUGIN_KEY },
 		});
 		if (res.status === 404 || res.status === 400) return { ok: false, kind: "not-found" };
 		if (!res.ok) return { ok: false, kind: "fetch-error" };
-		const body = (await res.json()) as LicensedPassage;
-		if (!body.text || !body.copyright) return { ok: false, kind: "fetch-error" };
+		const raw = (await res.json()) as VerseResponse;
+		// Without the key the API would answer with a free version instead.
+		if (raw.data?.version !== version || !raw.meta?.copyright) return { ok: false, kind: "fetch-error" };
 		const data: VerseResponse = {
-			data: {
-				version,
-				book: body.book,
-				bookName: "",
-				chapter: body.chapter,
-				verse: body.verse,
-				verseEnd: body.verseEnd,
-				text: body.text,
-				verses: body.verses.map((v) => v.text),
-			},
-			meta: {
-				reference: "",
-				total: body.verses.length,
-				truncated: body.truncated === true,
-				copyright: body.copyright,
-				licensed: true,
-				...(body.fumsToken ? { fumsToken: body.fumsToken } : {}),
-			},
+			data: normalizeVerseData(raw.data),
+			meta: { ...raw.meta, fumsToken: raw.meta.fumsToken || undefined, licensed: true },
 		};
 		if (opts.cacheEnabled) await kv.set(cacheKey, { at: Date.now(), data });
 		return { ok: true, data };

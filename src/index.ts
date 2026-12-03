@@ -34,7 +34,7 @@ export function biblePlugin(options: BiblePluginOptions = {}): PluginDescriptor 
 		// hook that injects the tooltip <script>/<style>. EmDash skips the hook
 		// silently without this capability (and only runs it for trusted installs).
 		capabilities: ["network:request", "hooks.page-fragments:register"],
-		allowedHosts: ["api.midvash.com", "midvash.com"],
+		allowedHosts: ["api.midvash.com"],
 
 		// Admin page rendered by the `admin` route via Block Kit.
 		adminPages: [{ path: "/settings", label: "Bible by Midvash", icon: "book" }],

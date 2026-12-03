@@ -16,7 +16,7 @@
 	"security": { "email": "contact@midvash.com" },
 	"repo": "https://github.com/midvash/bible-emdash-plugin",
 	"capabilities": ["network:request", "admin.editor-draft:read", "admin.editor-draft:patch"],
-	"allowedHosts": ["api.midvash.com", "midvash.com"],
+	"allowedHosts": ["api.midvash.com"],
 	"storage": {},
 	// Marketplace listing (Markdown, English). Kept in store/ so the listing
 	// copy is reviewed like code; the changelog there is a curated summary

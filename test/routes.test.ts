@@ -187,19 +187,17 @@ describe("lookup route — versions the API dropped (Oct 2026)", () => {
 		meta: { reference: "John 3:16", total: 1, ...(copyright ? { copyright } : {}) },
 	});
 
-	it("serves a licensed (API.Bible) version from midvash.com with the full notice and FUMS token", async () => {
+	it("serves a licensed (API.Bible) version with the plugin key, the full notice and FUMS token", async () => {
 		const urls: string[] = [];
 		const passage = {
-			version: "nvt", book: "john", bookId: 43, chapter: 3, verse: 16, verseEnd: 16,
-			verses: [{ number: 16, text: "Porque Deus amou tanto o mundo" }], text: "Porque Deus amou tanto o mundo",
-			truncated: false, copyright: "NVT © 2016 Editora Mundo Cristão.\nTexto fornecido por API.Bible.",
-			publisherCopyright: "NVT © 2016 Editora Mundo Cristão.", attribution: "Texto fornecido por API.Bible.", fumsToken: "tok-nvt",
+			data: { version: "nvt", book: "john", bookName: "João", chapter: 3, verse: 16, verseEnd: 16, text: "Porque Deus amou tanto o mundo", verses: ["Porque Deus amou tanto o mundo"] },
+			meta: { reference: "João 3:16", total: 1, truncated: false, copyright: "NVT © 2016 Editora Mundo Cristão.\nTexto fornecido por API.Bible.", fumsToken: "tok-nvt" },
 		};
 		const http = { async fetch(u: string) { urls.push(u); return new Response(JSON.stringify(passage), { status: 200 }); } };
 		const ctx = makeCtx({ http, kv: { "settings:defaultVersion": "nvt" } });
 		const rc = { request: { url: "http://localhost/lookup?ref=" + encodeURIComponent("João 3:16") } };
 		const out = (await routes.lookup.handler(rc, ctx)) as any;
-		expect(urls[0]).toContain("https://midvash.com/api/v1/plugin/verses?version=nvt");
+		expect(urls[0]).toBe("https://api.midvash.com/v1/nvt/john/3/16");
 		expect(out.version).toBe("nvt");
 		expect(out.credit).toBe("NVT © 2016 Editora Mundo Cristão. Texto fornecido por API.Bible.");
 		expect(out.fumsToken).toBe("tok-nvt");
