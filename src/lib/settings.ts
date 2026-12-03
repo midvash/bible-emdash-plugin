@@ -99,7 +99,7 @@ export const CLIENT_SETTING_KEYS = [
  * the plugin's own `/versions` route.
  */
 export const VERSION_OPTIONS = [
-	// Portuguese-BR (7)
+	// Portuguese-BR (12)
 	{ value: "almeida-livre", label: "BL — Bíblia Livre (Almeida 1819)" },
 	{ value: "alm1911", label: "ALM1911 — Almeida 1911" },
 	{ value: "onbv", label: "ONBV — Open Nova Bíblia Viva" },
@@ -107,7 +107,13 @@ export const VERSION_OPTIONS = [
 	{ value: "bpm", label: "BPM — Bíblia Portuguesa Mundial" },
 	{ value: "blpt", label: "BLPT — Bíblia Livre Para Todos (só NT)" },
 	{ value: "tft", label: "TFT — Tradução para Tradutores (só NT)" },
-	// English (11)
+	// Licensed from API.Bible (served from midvash.com, not the public API).
+	{ value: "ara", label: "ARA — Almeida Revista e Atualizada ©" },
+	{ value: "arc", label: "ARC — Almeida Revista e Corrigida ©" },
+	{ value: "naa", label: "NAA — Nova Almeida Atualizada ©" },
+	{ value: "ntlh", label: "NTLH — Nova Tradução na Linguagem de Hoje ©" },
+	{ value: "nvt", label: "NVT — Nova Versão Transformadora ©" },
+	// English (13)
 	{ value: "kjv", label: "KJV — King James Version" },
 	{ value: "bsb", label: "BSB — Berean Standard Bible" },
 	{ value: "web", label: "WEB — World English Bible" },
@@ -119,12 +125,15 @@ export const VERSION_OPTIONS = [
 	{ value: "dra", label: "DRA — Douay-Rheims American Edition" },
 	{ value: "bbe", label: "BBE — Bible in Basic English" },
 	{ value: "geneva1599", label: "GNV — Geneva Bible 1599" },
-	// Spanish (5)
+	{ value: "nlt", label: "NLT — New Living Translation ©" },
+	{ value: "msg", label: "MSG — The Message ©" },
+	// Spanish (6)
 	{ value: "rvr1909", label: "RVR1909 — Reina-Valera 1909" },
 	{ value: "onbv-es", label: "ONBV — Open Nueva Biblia Viva" },
 	{ value: "pdt", label: "PDT — Palabra de Dios para ti" },
 	{ value: "rvg", label: "RVG — Reina-Valera Gómez 2010" },
 	{ value: "sev", label: "SEV — Sagradas Escrituras 1569 (Biblia del Oso)" },
+	{ value: "ntv", label: "NTV — Nueva Traducción Viviente ©" },
 ] as const;
 
 /** Short name of a version for the tooltip badge ("onbv-es" → "ONBV"). */

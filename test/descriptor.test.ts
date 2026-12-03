@@ -25,7 +25,7 @@ describe("biblePlugin descriptor", () => {
 		]);
 	});
 
-	it("restricts network access to the Midvash API host", () => {
+	it("restricts network access to the public Midvash API", () => {
 		expect(biblePlugin().allowedHosts).toEqual(["api.midvash.com"]);
 	});
 

@@ -789,6 +789,22 @@ describe("client bundle (batch prewarm — /passages)", () => {
 		expect(tip!.textContent).toContain("…");
 	});
 
+	it("never sends anything to API.Bible from the browser", async () => {
+		document.body.innerHTML =
+			'<article><a class="midvash-ref" data-ref="João 3:16">João 3:16</a></article>';
+		const fetchMock = vi.fn(async () => ({
+			ok: true,
+			json: async () => ({ data: { reference: "João 3:16", text: "Porque Deus amou", version: "ara", fumsToken: "tok-ara" } }),
+		}));
+		(globalThis as any).fetch = fetchMock;
+		loadClient();
+		await tick();
+		document.querySelector(".midvash-ref")!.dispatchEvent(new Event("mouseover", { bubbles: true }));
+		await tick();
+		await tick();
+		expect(fetchMock.mock.calls.some((c: any[]) => String(c[0]).includes("api.bible"))).toBe(false);
+	});
+
 	it("does not prewarm when there are no SSR anchors (client-scan fallback path)", async () => {
 		document.body.innerHTML = "<article><p>sem referências aqui</p></article>";
 		const fetchMock = vi.fn(async () => versePayload() as any);

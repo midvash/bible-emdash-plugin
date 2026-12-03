@@ -18,15 +18,15 @@ const WEB =
 
 describe("servedVersion", () => {
 	it("maps a version the API dropped to the free one it serves instead", () => {
-		expect(servedVersion("nvt")).toBe("onbv");
-		expect(servedVersion("nlt")).toBe("bsb");
-		expect(servedVersion("ntv")).toBe("onbv-es");
-		expect(servedVersion("naa")).toBe("almeida-livre");
+		expect(servedVersion("nvi")).toBe("onbv");
+		expect(servedVersion("niv")).toBe("bsb");
+		expect(servedVersion("nvies")).toBe("pdt");
+		expect(servedVersion("acf")).toBe("almeida-livre");
 		expect(servedVersion("rvr1960")).toBe("rvr1909");
 	});
 
 	it("is case-insensitive", () => {
-		expect(servedVersion("NVT")).toBe("onbv");
+		expect(servedVersion("NVI")).toBe("onbv");
 	});
 
 	it("passes served and unknown versions through", () => {

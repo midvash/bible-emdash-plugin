@@ -15,6 +15,7 @@
 import type { Language } from "./books.ts";
 import type { ParsedReference } from "./parser.ts";
 import { VERSION_OPTIONS } from "./settings.ts";
+import { isLicensed } from "./versions.ts";
 
 /** Panel id + route, mirrored in emdash-plugin.jsonc `admin.editorPanels`. */
 export const INSERT_PANEL_ROUTE = "editor/insert-verse";
@@ -40,6 +41,7 @@ interface PanelStrings {
 	fetchError: string;
 	noField: string;
 	tooLarge: string;
+	licensed: string;
 }
 
 const STRINGS: Record<Language, PanelStrings> = {
@@ -55,6 +57,7 @@ const STRINGS: Record<Language, PanelStrings> = {
 		fetchError: "Não consegui buscar o texto agora. Tente de novo.",
 		noField: "Este conteúdo não tem um campo de texto «content» para receber a citação.",
 		tooLarge: "O texto ficaria grande demais para o editor. Escolha um trecho menor.",
+		licensed: "Essa versão é licenciada pelo API.Bible e não pode ser copiada para o conteúdo. Ela aparece nos tooltips; para inserir, escolha uma versão livre.",
 	},
 	en: {
 		intro: "Type a reference and pick a version. The text is added as a quote at the end of the content; then just save.",
@@ -68,6 +71,7 @@ const STRINGS: Record<Language, PanelStrings> = {
 		fetchError: "Couldn't fetch the text right now. Please try again.",
 		noField: "This entry has no “content” text field to receive the quote.",
 		tooLarge: "The text would be too large for the editor. Pick a shorter passage.",
+		licensed: "This version is licensed from API.Bible and can't be copied into the content. It shows in tooltips; to insert, pick a free version.",
 	},
 	es: {
 		intro: "Escribe una referencia y elige la versión. El texto entra como cita al final del contenido; luego solo guarda.",
@@ -81,6 +85,7 @@ const STRINGS: Record<Language, PanelStrings> = {
 		fetchError: "No pude obtener el texto ahora. Inténtalo de nuevo.",
 		noField: "Este contenido no tiene un campo de texto «content» para recibir la cita.",
 		tooLarge: "El texto quedaría demasiado grande para el editor. Elige un pasaje más corto.",
+		licensed: "Esta versión tiene licencia de API.Bible y no se puede copiar al contenido. Aparece en los tooltips; para insertar, elige una versión libre.",
 	},
 };
 
@@ -115,7 +120,8 @@ export function renderInsertPanel(
 					type: "select",
 					action_id: "version",
 					label: t.versionLabel,
-					options: VERSION_OPTIONS.map((o) => ({ ...o })),
+					// Licensed (API.Bible) text may not be stored in a post: not offered here.
+					options: VERSION_OPTIONS.filter((o) => !isLicensed(o.value)).map((o) => ({ ...o })),
 					initial_value: values.version,
 				},
 			],

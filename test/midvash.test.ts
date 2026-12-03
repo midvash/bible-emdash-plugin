@@ -1,7 +1,8 @@
 import { describe, it, expect } from "vitest";
 
-import { buildReadMoreUrl, fetchVerse, fetchVersions } from "../src/lib/midvash.ts";
+import { buildReadMoreUrl, fetchPassages, fetchVerse, fetchVersions, LICENSED_CACHE_TTL_SECONDS } from "../src/lib/midvash.ts";
 import type { KVLike, HttpLike, VerseResponse } from "../src/lib/midvash.ts";
+import { PLUGIN_KEY } from "../src/lib/versions.ts";
 
 function makeKV(initial: Record<string, unknown> = {}): KVLike & { store: Map<string, unknown> } {
 	const store = new Map<string, unknown>(Object.entries(initial));
@@ -35,7 +36,7 @@ function makeHttp(impl: (url: string) => Response): HttpLike & { calls: number; 
 
 const VERSE: VerseResponse = {
 	data: {
-		version: "naa",
+		version: "onbv",
 		book: "john",
 		bookName: "João",
 		chapter: 3,
@@ -47,7 +48,7 @@ const VERSE: VerseResponse = {
 	meta: { reference: "John 3:16", total: 1, cached: false },
 };
 
-const OPTS = { version: "naa", timeoutMs: 5000, cacheEnabled: true, cacheTtlSeconds: 2_592_000 };
+const OPTS = { version: "onbv", timeoutMs: 5000, cacheEnabled: true, cacheTtlSeconds: 2_592_000 };
 
 describe("buildReadMoreUrl", () => {
 	it("builds an English URL with the raw slug", () => {
@@ -56,13 +57,13 @@ describe("buildReadMoreUrl", () => {
 	});
 
 	it("localizes the slug for pt-br", () => {
-		const url = buildReadMoreUrl({ slug: "john", matchedName: "João", chapter: 3, verse: 16, verseEnd: 16 }, "naa", "pt-br");
-		expect(url).toBe("https://midvash.com/pt-br/naa/joao/3/16");
+		const url = buildReadMoreUrl({ slug: "john", matchedName: "João", chapter: 3, verse: 16, verseEnd: 16 }, "onbv", "pt-br");
+		expect(url).toBe("https://midvash.com/pt-br/onbv/joao/3/16");
 	});
 
 	it("omits the verse for a whole-chapter reference", () => {
-		const url = buildReadMoreUrl({ slug: "psalms", matchedName: "Salmos", chapter: 23 }, "naa", "pt-br");
-		expect(url).toBe("https://midvash.com/pt-br/naa/salmos/23");
+		const url = buildReadMoreUrl({ slug: "psalms", matchedName: "Salmos", chapter: 23 }, "onbv", "pt-br");
+		expect(url).toBe("https://midvash.com/pt-br/onbv/salmos/23");
 	});
 
 	it("renders a verse range", () => {
@@ -82,7 +83,7 @@ describe("fetchVerse", () => {
 		expect(first.ok).toBe(true);
 		if (first.ok) expect(first.data.data.text).toBe(VERSE.data.text);
 		expect(http.calls).toBe(1);
-		expect(http.lastUrl).toBe("https://api.midvash.com/v1/naa/john/3/16");
+		expect(http.lastUrl).toBe("https://api.midvash.com/v1/onbv/john/3/16");
 
 		const second = await fetchVerse(ref, OPTS, kv, http);
 		expect(second.ok).toBe(true);
@@ -96,11 +97,11 @@ describe("fetchVerse", () => {
 		const staleChapter = {
 			at: Date.now(),
 			data: {
-				data: { version: "naa", book: "psalms", bookName: "Salmos", chapter: 23, verses: ["a", "b"] },
+				data: { version: "onbv", book: "psalms", bookName: "Salmos", chapter: 23, verses: ["a", "b"] },
 				meta: { reference: "Psalms 23", total: 2 },
 			},
 		};
-		const kv = makeKV({ "cache:verse:naa:psalms:23:0-0": staleChapter });
+		const kv = makeKV({ "cache:verse:onbv:psalms:23:0-0": staleChapter });
 		const http = makeHttp(() => new Response("{}", { status: 500 }));
 		const res = await fetchVerse({ slug: "psalms", chapter: 23 } as never, OPTS, kv, http);
 		expect(http.calls).toBe(0); // still a cache hit, no refetch
@@ -116,24 +117,24 @@ describe("fetchVerse", () => {
 		const kv = makeKV();
 		const http = makeHttp(() => new Response(JSON.stringify(VERSE), { status: 200 }));
 		await fetchVerse({ slug: "john", matchedName: "João", chapter: 3, verse: 16, verseEnd: 18 }, OPTS, kv, http);
-		expect(http.lastUrl).toBe("https://api.midvash.com/v1/naa/john/3/16-18");
+		expect(http.lastUrl).toBe("https://api.midvash.com/v1/onbv/john/3/16-18");
 	});
 
 	it("builds a chapter-only URL with ?preview to cap the tooltip payload", async () => {
 		const kv = makeKV();
 		const http = makeHttp(() => new Response(JSON.stringify(VERSE), { status: 200 }));
 		await fetchVerse({ slug: "psalms", matchedName: "Salmos", chapter: 23 }, OPTS, kv, http);
-		expect(http.lastUrl).toBe("https://api.midvash.com/v1/naa/psalms/23?preview=320");
+		expect(http.lastUrl).toBe("https://api.midvash.com/v1/onbv/psalms/23?preview=320");
 	});
 
 	it("fetches a whole chapter in full (no ?preview) under its own cache key with fullChapter", async () => {
-		const kv = makeKV({ "cache:verse:naa:psalms:23:0-0": { at: Date.now(), data: VERSE } });
+		const kv = makeKV({ "cache:verse:onbv:psalms:23:0-0": { at: Date.now(), data: VERSE } });
 		const http = makeHttp(() => new Response(JSON.stringify(VERSE), { status: 200 }));
 		await fetchVerse({ slug: "psalms", matchedName: "Salmos", chapter: 23 }, { ...OPTS, fullChapter: true }, kv, http);
 		// The cached tooltip preview is NOT reused for the full chapter.
 		expect(http.calls).toBe(1);
-		expect(http.lastUrl).toBe("https://api.midvash.com/v1/naa/psalms/23");
-		expect(kv.store.has("cache:verse:naa:psalms:23:0-0:full")).toBe(true);
+		expect(http.lastUrl).toBe("https://api.midvash.com/v1/onbv/psalms/23");
+		expect(kv.store.has("cache:verse:onbv:psalms:23:0-0:full")).toBe(true);
 	});
 
 	it("does NOT add ?preview to a verse or range URL (full text wanted)", async () => {
@@ -146,7 +147,7 @@ describe("fetchVerse", () => {
 	it("propagates meta.truncated from a preview response", async () => {
 		const kv = makeKV();
 		const truncated = {
-			data: { version: "naa", book: "psalms", bookName: "Salmos", chapter: 119, verse: 1, verseEnd: 3, text: "..." },
+			data: { version: "onbv", book: "psalms", bookName: "Salmos", chapter: 119, verse: 1, verseEnd: 3, text: "..." },
 			meta: { reference: "Psalms 119", total: 176, truncated: true },
 		};
 		const http = makeHttp(() => new Response(JSON.stringify(truncated), { status: 200 }));
@@ -213,11 +214,11 @@ describe("fetchVerse", () => {
 describe("fetchVersions", () => {
 	it("requests the unfiltered endpoint and caches the result", async () => {
 		const kv = makeKV();
-		const payload = { data: [{ slug: "naa", name: "NAA", language: "pt-br" }] };
+		const payload = { data: [{ slug: "onbv", name: "NAA", language: "pt-br" }] };
 		const http = makeHttp(() => new Response(JSON.stringify(payload), { status: 200 }));
 
 		const out = await fetchVersions(undefined, 5000, kv, http);
-		expect(out?.data[0].slug).toBe("naa");
+		expect(out?.data[0].slug).toBe("onbv");
 		expect(http.lastUrl).toBe("https://api.midvash.com/v1/versions");
 
 		await fetchVersions(undefined, 5000, kv, http);
@@ -252,7 +253,7 @@ describe("normalizeVerseData (whole-chapter shape, API inconsistency)", () => {
 	it("synthesizes text/verse/verseEnd when upstream sends only verses[]", async () => {
 		const { normalizeVerseData } = await import("../src/lib/midvash.ts");
 		const data = normalizeVerseData({
-			version: "naa",
+			version: "onbv",
 			book: "psalms",
 			bookName: "Salmos",
 			chapter: 23,
@@ -273,7 +274,7 @@ describe("fetchVerse — whole-chapter refs get text (upstream shape gap)", () =
 	it("returns joined text for a chapter-only reference", async () => {
 		const chapterPayload = {
 			data: {
-				version: "naa",
+				version: "onbv",
 				book: "psalms",
 				bookName: "Salmos",
 				chapter: 23,
@@ -300,15 +301,15 @@ describe("fetchVerse — whole-chapter refs get text (upstream shape gap)", () =
 describe("fetchPassages (batch via /v1/passages)", () => {
 	const batchEnvelope = (items: unknown[]) => ({
 		data: items,
-		meta: { total: items.length, version: "naa", resolved: items.length, failed: 0 },
+		meta: { total: items.length, version: "onbv", resolved: items.length, failed: 0 },
 	});
 	const johnItem = {
-		version: "naa", book: "john", bookName: "John", chapter: 3,
+		version: "onbv", book: "john", bookName: "John", chapter: 3,
 		verse: 16, verseEnd: 16, text: "Porque Deus amou o mundo...",
 		verses: ["Porque Deus amou o mundo..."], reference: "John 3:16",
 	};
 	const psalmsChapterItem = {
-		version: "naa", book: "psalms", bookName: "Psalms", chapter: 23,
+		version: "onbv", book: "psalms", bookName: "Psalms", chapter: 23,
 		verses: ["v1", "v2"], reference: "Psalms 23",
 	};
 
@@ -327,7 +328,7 @@ describe("fetchPassages (batch via /v1/passages)", () => {
 		expect(http.lastUrl).toContain("/v1/passages?");
 		expect(decodeURIComponent(http.lastUrl)).toContain("john 3:16");
 		expect(decodeURIComponent(http.lastUrl)).toContain("psalms 23");
-		expect(http.lastUrl).toContain("version=naa");
+		expect(http.lastUrl).toContain("version=onbv");
 		expect(results).toHaveLength(2);
 		expect(results[0].ok).toBe(true);
 		if (results[0].ok) expect(results[0].data.data.text).toContain("Porque Deus amou");
@@ -352,8 +353,8 @@ describe("fetchPassages (batch via /v1/passages)", () => {
 			new Response(JSON.stringify(batchEnvelope([johnItem, psalmsChapterItem])), { status: 200 }),
 		);
 		await fetchPassages(REFS, OPTS, kv, http);
-		expect(kv.store.has("cache:verse:naa:john:3:16-0")).toBe(true);
-		expect(kv.store.has("cache:verse:naa:psalms:23:0-0")).toBe(true);
+		expect(kv.store.has("cache:verse:onbv:john:3:16-0")).toBe(true);
+		expect(kv.store.has("cache:verse:onbv:psalms:23:0-0")).toBe(true);
 		// And a subsequent fetchVerse is a pure cache hit (no extra upstream call).
 		const res = await fetchVerse({ slug: "john", chapter: 3, verse: 16 } as never, OPTS, kv, http);
 		expect(res.ok).toBe(true);
@@ -363,8 +364,8 @@ describe("fetchPassages (batch via /v1/passages)", () => {
 	it("serves KV hits without fetching at all", async () => {
 		const { fetchPassages } = await import("../src/lib/midvash.ts");
 		const kv = makeKV({
-			"cache:verse:naa:john:3:16-0": { at: Date.now(), data: VERSE },
-			"cache:verse:naa:psalms:23:0-0": { at: Date.now(), data: VERSE },
+			"cache:verse:onbv:john:3:16-0": { at: Date.now(), data: VERSE },
+			"cache:verse:onbv:psalms:23:0-0": { at: Date.now(), data: VERSE },
 		});
 		const http = makeHttp(() => new Response("{}", { status: 500 }));
 		const results = await fetchPassages(REFS, OPTS, kv, http);
@@ -375,10 +376,10 @@ describe("fetchPassages (batch via /v1/passages)", () => {
 	it("heals a pre-fix cached chapter payload (no text) on read", async () => {
 		const { fetchPassages } = await import("../src/lib/midvash.ts");
 		const kv = makeKV({
-			"cache:verse:naa:psalms:23:0-0": {
+			"cache:verse:onbv:psalms:23:0-0": {
 				at: Date.now(),
 				data: {
-					data: { version: "naa", book: "psalms", bookName: "Salmos", chapter: 23, verses: ["a", "b"] },
+					data: { version: "onbv", book: "psalms", bookName: "Salmos", chapter: 23, verses: ["a", "b"] },
 					meta: { reference: "Psalms 23", total: 2 },
 				},
 			},
@@ -446,5 +447,87 @@ describe("fetchPassages (batch via /v1/passages)", () => {
 			{ ok: false, kind: "fetch-error" },
 			{ ok: false, kind: "fetch-error" },
 		]);
+	});
+});
+
+describe("licensed versions (API.Bible)", () => {
+	const PASSAGE = {
+		data: {
+			version: "ara",
+			book: "john",
+			bookName: "João",
+			chapter: 3,
+			verse: 16,
+			verseEnd: 17,
+			text: "Porque Deus amou ao mundo Porquanto Deus enviou",
+			verses: ["Porque Deus amou ao mundo", "Porquanto Deus enviou"],
+		},
+		meta: {
+			reference: "João 3:16-17",
+			total: 2,
+			copyright: "ARA © 1993 Sociedade Bíblica do Brasil.\nTexto fornecido por API.Bible.",
+			fumsToken: "tok-123",
+			truncated: false,
+		},
+	};
+	const LIC = { version: "ara", timeoutMs: 5000, cacheEnabled: true, cacheTtlSeconds: 2_592_000 };
+	const ref = { slug: "john", matchedName: "João", chapter: 3, verse: 16, verseEnd: 17 };
+
+	it("reads from api.midvash.com with the plugin key, with no notice", async () => {
+		let headers: Headers | undefined;
+		let lastUrl = "";
+		const http = {
+			async fetch(url: string, init?: RequestInit) {
+				lastUrl = url;
+				headers = new Headers(init?.headers);
+				return new Response(JSON.stringify(PASSAGE), { status: 200 });
+			},
+		};
+		const result = await fetchVerse(ref, LIC, makeKV(), http);
+		expect(lastUrl).toBe("https://api.midvash.com/v1/ara/john/3/16-17");
+		expect(headers?.get("X-Midvash-Plugin-Key")).toBe(PLUGIN_KEY);
+		expect(result.ok).toBe(true);
+		if (!result.ok) return;
+		expect(result.data.data.text).toBe(PASSAGE.data.text);
+		expect(result.data.data.verses).toEqual(["Porque Deus amou ao mundo", "Porquanto Deus enviou"]);
+		expect(result.data.meta.copyright).toBeUndefined();
+		expect("fumsToken" in result.data.meta).toBe(false);
+		expect(result.data.meta.licensed).toBe(true);
+	});
+
+	it("caches for at most 7 days, whatever the configured TTL", async () => {
+		const eightDaysAgo = Date.now() - 8 * 86_400_000;
+		const kv = makeKV({
+			"cache:verse:ara:john:3:16-17": { at: eightDaysAgo, data: { data: { text: "old" }, meta: { licensed: true } } },
+		});
+		const http = makeHttp(() => new Response(JSON.stringify(PASSAGE), { status: 200 }));
+		const result = await fetchVerse(ref, LIC, kv, http);
+		expect(http.calls).toBe(1);
+		expect(result.ok && result.data.data.text).toBe(PASSAGE.data.text);
+		expect(LICENSED_CACHE_TTL_SECONDS).toBe(604_800);
+	});
+
+	it("refuses the free version the API answers without the key", async () => {
+		const free = { ...PASSAGE, data: { ...PASSAGE.data, version: "almeida-livre" } };
+		const http = makeHttp(() => new Response(JSON.stringify(free), { status: 200 }));
+		const result = await fetchVerse(ref, LIC, makeKV(), http);
+		expect(result).toEqual({ ok: false, kind: "fetch-error" });
+	});
+
+	it("maps 404 to not-found and does not cache it", async () => {
+		const kv = makeKV();
+		const http = makeHttp(() => new Response(JSON.stringify({ error: "x" }), { status: 404 }));
+		const result = await fetchVerse(ref, LIC, kv, http);
+		expect(result).toEqual({ ok: false, kind: "not-found" });
+		expect(kv.store.size).toBe(0);
+	});
+
+	it("batches as one call per reference (no /v1/passages)", async () => {
+		const urls: string[] = [];
+		const http = { async fetch(url: string) { urls.push(url); return new Response(JSON.stringify(PASSAGE), { status: 200 }); } };
+		const out = await fetchPassages([ref, { slug: "romans", matchedName: "Romanos", chapter: 8, verse: 28 }], LIC, makeKV(), http);
+		expect(out.every((r) => r.ok)).toBe(true);
+		expect(urls).toHaveLength(2);
+		expect(urls.every((u) => u.startsWith("https://api.midvash.com/v1/ara/"))).toBe(true);
 	});
 });

@@ -45,7 +45,7 @@ import {
 import { SETTINGS_PREFIX, loadPluginSettings } from "./lib/kv-settings.ts";
 import { localeToLanguage } from "./lib/locale.ts";
 import { DEFAULTS, type Settings, buildAdminFields, versionName } from "./lib/settings.ts";
-import { creditLine, servedVersion } from "./lib/versions.ts";
+import { creditLine, isLicensed, servedVersion } from "./lib/versions.ts";
 
 /** A parsed reference paired with its language-aware display string. */
 type ParsedRef = ReturnType<typeof parseReference>;
@@ -89,9 +89,10 @@ function toLookupPayload(
 		versionName: versionName(served),
 		readMoreUrl: buildReadMoreUrl(parsed, served, language),
 		// `credit` — one line (title · license) the tooltip shows under the
-		// text; `copyright` — the full notice, shown on hover.
-		credit: creditLine(verse.meta.copyright),
-		copyright: verse.meta.copyright,
+		// text; `copyright` — the full notice, shown on hover. A version
+		// licensed from API.Bible is shown with no notice.
+		credit: verse.meta.licensed ? undefined : creditLine(verse.meta.copyright),
+		copyright: verse.meta.licensed ? undefined : verse.meta.copyright,
 		// `truncated` — the API capped a whole-chapter preview; the client shows
 		// an ellipsis and leans on the read-more link.
 		truncated: verse.meta.truncated === true,
@@ -372,6 +373,8 @@ export default {
 				const form = { ref: refRaw, version };
 				const fail = (message: string) => ({ blocks: renderInsertPanel(uiLanguage, form, message) });
 
+				// Licensed (API.Bible) text may not be stored in a post.
+				if (isLicensed(version)) return fail(t.licensed);
 				const parsed = parseReference(refRaw);
 				if (!parsed) return fail(t.unrecognized);
 				const draftFields = input.draft?.fields;

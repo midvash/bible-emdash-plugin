@@ -9,6 +9,7 @@
 
 import { BOOKS, type Language } from "./books.ts";
 import type { ParsedReference } from "./parser.ts";
+import { LICENSED_VERSIONS, PLUGIN_KEY, PLUGIN_KEY_HEADER, isLicensed } from "./versions.ts";
 
 /**
  * Convert an English book slug to the localized slug used by midvash.com
@@ -56,7 +57,78 @@ export interface VerseResponse {
 		// The version's copyright notice (title, holder, license). CC BY
 		// versions require it next to the text; the tooltip shows a credit line.
 		copyright?: string;
+		// Versions licensed from API.Bible only (see versions.ts): shown with
+		// no notice.
+		licensed?: boolean;
 	};
+}
+
+/**
+ * Longest a licensed passage stays cached: API.Bible text must not be more
+ * than 30 days old, and the Midvash copy is renewed within that window.
+ */
+export const LICENSED_CACHE_TTL_SECONDS = 7 * 24 * 60 * 60;
+
+/** These passages are shown with no notice: drop any the API still sends. */
+function withoutNotice(meta: VerseResponse["meta"]): VerseResponse["meta"] {
+	const { fumsToken: _token, copyright: _notice, ...rest } = meta as VerseResponse["meta"] & { fumsToken?: unknown };
+	return rest;
+}
+
+/**
+ * A passage of a version licensed from API.Bible, from api.midvash.com with
+ * the plugin key (one chapter, up to 25 verses; a whole chapter comes back
+ * truncated, from its first verse). Same
+ * {@link VerseResult} and KV key as {@link fetchVerse}, but cached for at most
+ * {@link LICENSED_CACHE_TTL_SECONDS}.
+ */
+async function fetchLicensedVerse(
+	ref: ParsedReference,
+	opts: FetchOptions,
+	kv: KVLike,
+	http: HttpLike,
+): Promise<VerseResult> {
+	const version = opts.version.toLowerCase();
+	const cacheKey = verseCacheKey(version, ref.slug, ref.chapter, ref.verse ?? 0, ref.verseEnd ?? 0);
+	const ttlSeconds = Math.min(opts.cacheTtlSeconds, LICENSED_CACHE_TTL_SECONDS);
+	if (opts.cacheEnabled) {
+		const cached = await kv.get<{ at: number; data: VerseResponse }>(cacheKey);
+		if (cached && cached.data.meta.licensed && Date.now() - cached.at < ttlSeconds * 1000) {
+			return { ok: true, data: cached.data };
+		}
+	}
+
+	const versePath =
+		ref.verse === undefined
+			? ""
+			: ref.verseEnd && ref.verseEnd !== ref.verse
+				? `/${ref.verse}-${ref.verseEnd}`
+				: `/${ref.verse}`;
+	const url = `https://api.midvash.com/v1/${encodeURIComponent(version)}/${ref.slug}/${ref.chapter}${versePath}`;
+
+	const controller = new AbortController();
+	const timer = setTimeout(() => controller.abort(), opts.timeoutMs);
+	try {
+		const res = await http.fetch(url, {
+			signal: controller.signal,
+			headers: { Accept: "application/json", [PLUGIN_KEY_HEADER]: PLUGIN_KEY },
+		});
+		if (res.status === 404 || res.status === 400) return { ok: false, kind: "not-found" };
+		if (!res.ok) return { ok: false, kind: "fetch-error" };
+		const raw = (await res.json()) as VerseResponse;
+		// Without the key the API would answer with a free version instead.
+		if (raw.data?.version !== version || !raw.data.text) return { ok: false, kind: "fetch-error" };
+		const data: VerseResponse = {
+			data: normalizeVerseData(raw.data),
+			meta: { ...withoutNotice(raw.meta ?? { reference: "" }), licensed: true },
+		};
+		if (opts.cacheEnabled) await kv.set(cacheKey, { at: Date.now(), data });
+		return { ok: true, data };
+	} catch {
+		return { ok: false, kind: "fetch-error" };
+	} finally {
+		clearTimeout(timer);
+	}
 }
 
 /**
@@ -170,6 +242,7 @@ export async function fetchVerse(
 	kv: KVLike,
 	http: HttpLike,
 ): Promise<VerseResult> {
+	if (isLicensed(opts.version)) return fetchLicensedVerse(ref, opts, kv, http);
 	const verseStart = ref.verse ?? 0;
 	const verseEnd = ref.verseEnd ?? 0;
 	const fullChapter = opts.fullChapter === true && ref.verse === undefined;
@@ -248,6 +321,10 @@ export async function fetchPassages(
 	kv: KVLike,
 	http: HttpLike,
 ): Promise<VerseResult[]> {
+	// Licensed versions have no batch route: one short call per reference.
+	if (isLicensed(opts.version)) {
+		return Promise.all(refs.map((ref) => fetchLicensedVerse(ref, opts, kv, http)));
+	}
 	const results = new Array<VerseResult | undefined>(refs.length);
 	const misses: Array<{ index: number; ref: ParsedReference }> = [];
 
@@ -318,6 +395,25 @@ export async function fetchPassages(
 }
 
 /**
+ * Adds the versions licensed from API.Bible (served apart, see versions.ts) to
+ * the public API's list, in place of any entry with the same slug.
+ */
+export function withLicensedVersions(list: VersionsResponse, language: string | undefined): VersionsResponse {
+	const base = Array.isArray(list?.data) ? list.data.filter((v) => !isLicensed(v.slug)) : [];
+	const licensed = Object.entries(LICENSED_VERSIONS)
+		.filter(([, v]) => !language || v.language === language)
+		.map(([slug, v]) => ({
+			slug,
+			name: v.name,
+			shortName: v.shortName,
+			language: v.language,
+			restricted: true,
+			licensed: true,
+		}));
+	return { ...list, data: [...base, ...licensed] };
+}
+
+/**
  * List available Bible versions, optionally filtered by language.
  * Cached separately under `cache:versions:{language}` with a shorter TTL.
  */
@@ -345,7 +441,7 @@ export async function fetchVersions(
 			headers: { Accept: "application/json" },
 		});
 		if (!res.ok) return null;
-		const data = (await res.json()) as VersionsResponse;
+		const data = withLicensedVersions((await res.json()) as VersionsResponse, language);
 		await kv.set(cacheKey, { at: Date.now(), data });
 		return data;
 	} catch {
