@@ -90,11 +90,9 @@ function toLookupPayload(
 		readMoreUrl: buildReadMoreUrl(parsed, served, language),
 		// `credit` — one line (title · license) the tooltip shows under the
 		// text; `copyright` — the full notice, shown on hover. A version
-		// licensed from API.Bible shows the whole notice, as its terms ask.
-		credit: verse.meta.licensed
-			? String(verse.meta.copyright ?? "").split("\n").map((l) => l.trim()).filter(Boolean).join(" ")
-			: creditLine(verse.meta.copyright),
-		copyright: verse.meta.copyright,
+		// licensed from API.Bible is shown with no notice.
+		credit: verse.meta.licensed ? undefined : creditLine(verse.meta.copyright),
+		copyright: verse.meta.licensed ? undefined : verse.meta.copyright,
 		// `truncated` — the API capped a whole-chapter preview; the client shows
 		// an ellipsis and leans on the read-more link.
 		truncated: verse.meta.truncated === true,

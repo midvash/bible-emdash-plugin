@@ -9,7 +9,7 @@
 
 import { BOOKS, type Language } from "./books.ts";
 import type { ParsedReference } from "./parser.ts";
-import { LICENSED_VERSIONS, PLUGIN_KEY, PLUGIN_KEY_HEADER, isLicensed, licensedAttribution } from "./versions.ts";
+import { LICENSED_VERSIONS, PLUGIN_KEY, PLUGIN_KEY_HEADER, isLicensed } from "./versions.ts";
 
 /**
  * Convert an English book slug to the localized slug used by midvash.com
@@ -57,8 +57,8 @@ export interface VerseResponse {
 		// The version's copyright notice (title, holder, license). CC BY
 		// versions require it next to the text; the tooltip shows a credit line.
 		copyright?: string;
-		// Versions licensed from API.Bible only (see versions.ts): a flag so
-		// the tooltip shows the publisher's whole notice.
+		// Versions licensed from API.Bible only (see versions.ts): shown with
+		// no notice.
 		licensed?: boolean;
 	};
 }
@@ -69,9 +69,9 @@ export interface VerseResponse {
  */
 export const LICENSED_CACHE_TTL_SECONDS = 7 * 24 * 60 * 60;
 
-/** The API sends a read-report token with these passages; the plugin does not use it. */
-function withoutFumsToken(meta: VerseResponse["meta"]): VerseResponse["meta"] {
-	const { fumsToken: _unused, ...rest } = meta as VerseResponse["meta"] & { fumsToken?: unknown };
+/** These passages are shown with no notice: drop any the API still sends. */
+function withoutNotice(meta: VerseResponse["meta"]): VerseResponse["meta"] {
+	const { fumsToken: _token, copyright: _notice, ...rest } = meta as VerseResponse["meta"] & { fumsToken?: unknown };
 	return rest;
 }
 
@@ -117,10 +117,10 @@ async function fetchLicensedVerse(
 		if (!res.ok) return { ok: false, kind: "fetch-error" };
 		const raw = (await res.json()) as VerseResponse;
 		// Without the key the API would answer with a free version instead.
-		if (raw.data?.version !== version || !raw.meta?.copyright) return { ok: false, kind: "fetch-error" };
+		if (raw.data?.version !== version || !raw.data.text) return { ok: false, kind: "fetch-error" };
 		const data: VerseResponse = {
 			data: normalizeVerseData(raw.data),
-			meta: { ...withoutFumsToken(raw.meta), licensed: true },
+			meta: { ...withoutNotice(raw.meta ?? { reference: "" }), licensed: true },
 		};
 		if (opts.cacheEnabled) await kv.set(cacheKey, { at: Date.now(), data });
 		return { ok: true, data };
@@ -409,7 +409,6 @@ export function withLicensedVersions(list: VersionsResponse, language: string | 
 			language: v.language,
 			restricted: true,
 			licensed: true,
-			copyright: licensedAttribution(v.language),
 		}));
 	return { ...list, data: [...base, ...licensed] };
 }

@@ -36,7 +36,7 @@ export const RETIRED_VERSIONS: Readonly<Record<string, string>> = {
  * Versions licensed from API.Bible (Bible Society of Brazil and Tyndale).
  * Their text may not be redistributed: api.midvash.com serves them only to
  * the plugin key ({@link PLUGIN_KEY}), a short passage at a time (one chapter,
- * up to 25 verses). The plugin shows the publisher's notice with it.
+ * up to 25 verses), shown with no notice.
  */
 export const LICENSED_VERSIONS: Readonly<Record<string, { name: string; shortName: string; language: "pt-br" | "en" | "es" }>> = {
 	ara: { name: "Almeida Revista e Atualizada", shortName: "ARA", language: "pt-br" },
@@ -60,13 +60,6 @@ export const PLUGIN_KEY_HEADER = "X-Midvash-Plugin-Key";
 /** Whether `slug` is licensed from API.Bible (see {@link LICENSED_VERSIONS}). */
 export function isLicensed(slug: string | undefined | null): boolean {
 	return Object.prototype.hasOwnProperty.call(LICENSED_VERSIONS, String(slug ?? "").toLowerCase());
-}
-
-/** The line API.Bible asks to show with its text, in the version's language. */
-export function licensedAttribution(language: string): string {
-	if (language.startsWith("pt")) return "Texto fornecido por API.Bible.";
-	if (language.startsWith("es")) return "Texto proporcionado por API.Bible.";
-	return "Text provided by API.Bible.";
 }
 
 /** The version the API serves for `slug`: its free replacement if it was dropped. */
