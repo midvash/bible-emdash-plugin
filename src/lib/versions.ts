@@ -14,13 +14,8 @@
 
 export const RETIRED_VERSIONS: Readonly<Record<string, string>> = {
 	// Portuguese
-	naa: "almeida-livre",
-	ara: "almeida-livre",
-	arc: "alm1911",
 	acf: "almeida-livre",
 	nvi: "onbv",
-	nvt: "onbv",
-	ntlh: "onbv",
 	as21: "almeida-livre",
 	jfaa: "almeida-livre",
 	kja: "onbv",
@@ -32,13 +27,43 @@ export const RETIRED_VERSIONS: Readonly<Record<string, string>> = {
 	esv: "bsb",
 	niv: "bsb",
 	nkjv: "kjv",
-	nlt: "bsb",
-	msg: "bsb",
 	// Spanish
 	rvr1960: "rvr1909",
 	nvies: "pdt",
-	ntv: "onbv-es",
 };
+
+/**
+ * Versions licensed from API.Bible (Bible Society of Brazil and Tyndale).
+ * Their text may not be redistributed, so api.midvash.com does not serve them:
+ * the plugin reads a short passage (one chapter, up to 25 verses) from
+ * {@link LICENSED_API_BASE}, shows the publisher's notice with it and the
+ * visitor's browser reports the view to API.Bible (FUMS).
+ */
+export const LICENSED_VERSIONS: Readonly<Record<string, { name: string; shortName: string; language: "pt-br" | "en" | "es" }>> = {
+	ara: { name: "Almeida Revista e Atualizada", shortName: "ARA", language: "pt-br" },
+	arc: { name: "Almeida Revista e Corrigida", shortName: "ARC", language: "pt-br" },
+	naa: { name: "Nova Almeida Atualizada", shortName: "NAA", language: "pt-br" },
+	ntlh: { name: "Nova Tradução na Linguagem de Hoje", shortName: "NTLH", language: "pt-br" },
+	nvt: { name: "Nova Versão Transformadora", shortName: "NVT", language: "pt-br" },
+	nlt: { name: "New Living Translation", shortName: "NLT", language: "en" },
+	msg: { name: "The Message", shortName: "MSG", language: "en" },
+	ntv: { name: "Nueva Traducción Viviente", shortName: "NTV", language: "es" },
+};
+
+/** Where the licensed versions are read (midvash.com, outside the public API). */
+export const LICENSED_API_BASE = "https://midvash.com/api/v1/plugin";
+
+/** Whether `slug` is licensed from API.Bible (see {@link LICENSED_VERSIONS}). */
+export function isLicensed(slug: string | undefined | null): boolean {
+	return Object.prototype.hasOwnProperty.call(LICENSED_VERSIONS, String(slug ?? "").toLowerCase());
+}
+
+/** The line API.Bible asks to show with its text, in the version's language. */
+export function licensedAttribution(language: string): string {
+	if (language.startsWith("pt")) return "Texto fornecido por API.Bible.";
+	if (language.startsWith("es")) return "Texto proporcionado por API.Bible.";
+	return "Text provided by API.Bible.";
+}
 
 /** The version the API serves for `slug`: its free replacement if it was dropped. */
 export function servedVersion(slug: string): string {

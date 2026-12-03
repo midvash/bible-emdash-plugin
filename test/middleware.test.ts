@@ -78,7 +78,7 @@ describe("bibleLinkifier", () => {
 	});
 
 	it("links a stored version the API dropped to the free version it serves", async () => {
-		settings.defaultVersion = "nvt";
+		settings.defaultVersion = "nvi";
 		const mw = bibleLinkifier();
 		const res = await mw(context("http://site/post"), async () => htmlResponse("<p>João 3:16</p>"));
 		expect(await res.text()).toContain("https://midvash.com/pt-br/onbv/joao/3/16");

@@ -49,9 +49,9 @@ describe("resolvePageLanguage", () => {
 	});
 
 	it("swaps a version the API dropped for the one it serves (raw settings, e.g. middleware)", () => {
-		const old = { ...s, defaultVersion: "nvt", versionEn: "nlt", versionEs: "ntv" };
+		const old = { ...s, defaultVersion: "nvi", versionEn: "niv", versionEs: "nvies" };
 		expect(resolvePageLanguage(old, "pt-br")).toEqual({ language: "pt-br", version: "onbv" });
 		expect(resolvePageLanguage(old, "en")).toEqual({ language: "en", version: "bsb" });
-		expect(resolvePageLanguage(old, "es")).toEqual({ language: "es", version: "onbv-es" });
+		expect(resolvePageLanguage(old, "es")).toEqual({ language: "es", version: "pdt" });
 	});
 });

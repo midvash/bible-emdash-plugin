@@ -789,6 +789,51 @@ describe("client bundle (batch prewarm — /passages)", () => {
 		expect(tip!.textContent).toContain("…");
 	});
 
+	it("reports a licensed passage to API.Bible (FUMS) once, when the tooltip shows it", async () => {
+		document.body.innerHTML =
+			'<article><a class="midvash-ref" data-ref="João 3:16">João 3:16</a></article>';
+		const fetchMock = vi.fn(async (url: string) => ({
+			ok: true,
+			json: async () => ({
+				data: { reference: "João 3:16", text: "Porque Deus amou", version: "ara", fumsToken: "tok-ara" },
+			}),
+		}));
+		(globalThis as any).fetch = fetchMock;
+		// happy-dom reports itself as automated (navigator.webdriver): a real visitor is not.
+		const owner = Object.prototype.hasOwnProperty.call(navigator, "webdriver") ? navigator : Object.getPrototypeOf(navigator);
+		const webdriver = Object.getOwnPropertyDescriptor(owner, "webdriver");
+		Object.defineProperty(owner, "webdriver", { configurable: true, get: () => false });
+		loadClient();
+		await tick();
+		const link = document.querySelector(".midvash-ref")!;
+		link.dispatchEvent(new Event("mouseover", { bubbles: true }));
+		await tick();
+		await tick();
+		link.dispatchEvent(new Event("mouseover", { bubbles: true }));
+		await tick();
+		const fums = fetchMock.mock.calls.map((c) => String(c[0])).filter((u) => u.startsWith("https://fums.api.bible/f3?"));
+		expect(fums).toHaveLength(1);
+		expect(fums[0]).toContain("t=tok-ara");
+		expect(fums[0]).toMatch(/&dId=[^&]+&sId=[^&]+$/);
+		if (webdriver) Object.defineProperty(owner, "webdriver", webdriver);
+	});
+
+	it("never reports FUMS for an automated browser", async () => {
+		document.body.innerHTML =
+			'<article><a class="midvash-ref" data-ref="João 3:16">João 3:16</a></article>';
+		const fetchMock = vi.fn(async () => ({
+			ok: true,
+			json: async () => ({ data: { reference: "João 3:16", text: "Porque Deus amou", version: "ara", fumsToken: "tok-bot" } }),
+		}));
+		(globalThis as any).fetch = fetchMock;
+		loadClient();
+		await tick();
+		document.querySelector(".midvash-ref")!.dispatchEvent(new Event("mouseover", { bubbles: true }));
+		await tick();
+		await tick();
+		expect(fetchMock.mock.calls.some((c: any[]) => String(c[0]).includes("fums.api.bible"))).toBe(false);
+	});
+
 	it("does not prewarm when there are no SSR anchors (client-scan fallback path)", async () => {
 		document.body.innerHTML = "<article><p>sem referências aqui</p></article>";
 		const fetchMock = vi.fn(async () => versePayload() as any);

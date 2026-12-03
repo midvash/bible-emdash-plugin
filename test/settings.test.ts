@@ -157,14 +157,14 @@ describe("version settings (only versions the Midvash API serves)", () => {
 	});
 
 	it("migrates a stored dropped version to the one the API serves", () => {
-		expect(coerceSetting("defaultVersion", "nvt")).toBe("onbv");
-		expect(coerceSetting("versionEn", "nlt")).toBe("bsb");
-		expect(coerceSetting("versionEs", "ntv")).toBe("onbv-es");
-		expect(coerceSetting("versionPtBr", "naa")).toBe("almeida-livre");
+		expect(coerceSetting("defaultVersion", "nvi")).toBe("onbv");
+		expect(coerceSetting("versionEn", "niv")).toBe("bsb");
+		expect(coerceSetting("versionEs", "nvies")).toBe("pdt");
+		expect(coerceSetting("versionPtBr", "acf")).toBe("almeida-livre");
 	});
 
 	it("loadSettings applies the migration", async () => {
-		const stored: Record<string, unknown> = { "settings:defaultVersion": "nvt" };
+		const stored: Record<string, unknown> = { "settings:defaultVersion": "nvi" };
 		const s = await loadSettings(async (key) => stored[key] ?? null);
 		expect(s.defaultVersion).toBe("onbv");
 	});

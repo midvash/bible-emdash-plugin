@@ -25,8 +25,8 @@ describe("biblePlugin descriptor", () => {
 		]);
 	});
 
-	it("restricts network access to the Midvash API host", () => {
-		expect(biblePlugin().allowedHosts).toEqual(["api.midvash.com"]);
+	it("restricts network access to the Midvash hosts (public API + licensed passages)", () => {
+		expect(biblePlugin().allowedHosts).toEqual(["api.midvash.com", "midvash.com"]);
 	});
 
 	it("declares the Block Kit settings admin page", () => {

@@ -187,10 +187,28 @@ describe("lookup route — versions the API dropped (Oct 2026)", () => {
 		meta: { reference: "John 3:16", total: 1, ...(copyright ? { copyright } : {}) },
 	});
 
+	it("serves a licensed (API.Bible) version from midvash.com with the full notice and FUMS token", async () => {
+		const urls: string[] = [];
+		const passage = {
+			version: "nvt", book: "john", bookId: 43, chapter: 3, verse: 16, verseEnd: 16,
+			verses: [{ number: 16, text: "Porque Deus amou tanto o mundo" }], text: "Porque Deus amou tanto o mundo",
+			truncated: false, copyright: "NVT © 2016 Editora Mundo Cristão.\nTexto fornecido por API.Bible.",
+			publisherCopyright: "NVT © 2016 Editora Mundo Cristão.", attribution: "Texto fornecido por API.Bible.", fumsToken: "tok-nvt",
+		};
+		const http = { async fetch(u: string) { urls.push(u); return new Response(JSON.stringify(passage), { status: 200 }); } };
+		const ctx = makeCtx({ http, kv: { "settings:defaultVersion": "nvt" } });
+		const rc = { request: { url: "http://localhost/lookup?ref=" + encodeURIComponent("João 3:16") } };
+		const out = (await routes.lookup.handler(rc, ctx)) as any;
+		expect(urls[0]).toContain("https://midvash.com/api/v1/plugin/verses?version=nvt");
+		expect(out.version).toBe("nvt");
+		expect(out.credit).toBe("NVT © 2016 Editora Mundo Cristão. Texto fornecido por API.Bible.");
+		expect(out.fumsToken).toBe("tok-nvt");
+	});
+
 	it("asks the API for the version it serves when the stored one was dropped", async () => {
 		const urls: string[] = [];
 		const http = { async fetch(u: string) { urls.push(u); return new Response(JSON.stringify(served("onbv")), { status: 200 }); } };
-		const ctx = makeCtx({ http, kv: { "settings:defaultVersion": "nvt" } });
+		const ctx = makeCtx({ http, kv: { "settings:defaultVersion": "nvi" } });
 		const rc = { request: { url: "http://localhost/lookup?ref=" + encodeURIComponent("João 3:16") } };
 		const out = (await routes.lookup.handler(rc, ctx)) as any;
 		expect(urls[0]).toContain("/v1/onbv/");
@@ -201,7 +219,7 @@ describe("lookup route — versions the API dropped (Oct 2026)", () => {
 	it("maps a dropped ?v= too (pages cached before the upgrade still send it)", async () => {
 		const urls: string[] = [];
 		const http = { async fetch(u: string) { urls.push(u); return new Response(JSON.stringify(served("bsb")), { status: 200 }); } };
-		const rc = { request: { url: "http://localhost/lookup?ref=" + encodeURIComponent("John 3:16") + "&lang=en&v=nlt" } };
+		const rc = { request: { url: "http://localhost/lookup?ref=" + encodeURIComponent("John 3:16") + "&lang=en&v=niv" } };
 		const out = (await routes.lookup.handler(rc, makeCtx({ http }))) as any;
 		expect(urls[0]).toContain("/v1/bsb/");
 		expect(out.version).toBe("bsb");
@@ -238,7 +256,7 @@ describe("lookup route — versions the API dropped (Oct 2026)", () => {
 		const item = { ...VERSE.data, version: "onbv", reference: "John 3:16" };
 		const body = { data: [item], meta: { total: 1, version: "onbv", resolved: 1, failed: 0, copyright: ONBV_COPYRIGHT } };
 		const http = { async fetch() { return new Response(JSON.stringify(body), { status: 200 }); } };
-		const rc = { request: { url: "http://localhost/passages?refs=" + encodeURIComponent("João 3:16") + "&v=nvt" } };
+		const rc = { request: { url: "http://localhost/passages?refs=" + encodeURIComponent("João 3:16") + "&v=nvi" } };
 		const out = (await def.routes.passages.handler(rc, makeCtx({ http }))) as any;
 		expect(out.results[0].version).toBe("onbv");
 		expect(out.results[0].credit).toBe("Biblica® Open Nova Bíblia Viva™ (ONBV) · CC BY-SA 4.0");
@@ -247,13 +265,16 @@ describe("lookup route — versions the API dropped (Oct 2026)", () => {
 
 describe("versions route", () => {
 	it("returns versions from upstream", async () => {
-		const payload = { data: [{ slug: "naa", name: "NAA", language: "pt-br" }] };
+		const payload = { data: [{ slug: "onbv", name: "ONBV", language: "pt-br" }, { slug: "naa", name: "NAA", language: "pt-br" }] };
 		const http = { async fetch() { return new Response(JSON.stringify(payload), { status: 200 }); } };
 		const out = (await routes.versions.handler({ request: { url: "http://localhost/versions?lang=pt-br" } }, makeCtx({ http }))) as any;
 		// Inner array, not double-wrapped — EmDash adds the { data: ... } envelope.
 		expect(Array.isArray(out)).toBe(true);
 		expect(out.data).toBeUndefined();
-		expect(out[0].slug).toBe("naa");
+		expect(out[0].slug).toBe("onbv");
+		// The API.Bible versions are added for the language, served from midvash.com.
+		expect(out.filter((v: any) => v.licensed).map((v: any) => v.slug)).toEqual(["ara", "arc", "naa", "ntlh", "nvt"]);
+		expect(out.filter((v: any) => v.slug === "naa")).toHaveLength(1);
 	});
 
 	it("throws when upstream fails", async () => {
@@ -459,7 +480,7 @@ describe("scan MCP tool — includeText option", () => {
 });
 
 describe("page:fragments per-page locale", () => {
-	const kv = { "settings:language": "pt-br", "settings:defaultVersion": "nvt", "settings:versionEn": "nlt" };
+	const kv = { "settings:language": "pt-br", "settings:defaultVersion": "nvi", "settings:versionEn": "niv" };
 
 	it("renders English strings, language and versionEn on an English page", async () => {
 		const frags = await hooks["page:fragments"].handler({ page: { locale: "en" } }, makeCtx({ kv }));
