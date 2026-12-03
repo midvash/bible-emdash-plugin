@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.11.0
+
+### Minor Changes
+
+- [#106](https://github.com/midvash/bible-emdash-plugin/pull/106) [`79a9cce`](https://github.com/midvash/bible-emdash-plugin/commit/79a9ccef0eae715de4c1fce3c91570b485e834b0) Thanks [@onetogregorio](https://github.com/onetogregorio)! - Adds ARA, ARC, NAA, NTLH, NVT, NLT, The Message and NTV, licensed from API.Bible: short passages from api.midvash.com (with the Midvash plugin key), shown with no notice.
+
 ## 0.10.1
 
 ### Patch Changes
